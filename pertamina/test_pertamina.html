@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi Assessment Pertamina</title>
+    <style>
+        :root {
+            --pertamina-blue: #00529C;
+            --pertamina-red: #ED1C24;
+            --pertamina-green: #009640;
+            --answered-color: #add8e6; /* Biru muda untuk yang sudah dijawab */
+            --unanswered-color: #e0e0e0; /* Abu-abu untuk yang belum */
+            --bg-color: #f4f7f6;
+        }
+        
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); margin: 0; padding: 0; color: #333; overflow-x: hidden; }
+
+        /* HEADER */
+        header {
+            background-color: #fff;
+            padding: 10px 20px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 4px solid var(--pertamina-blue);
+            position: sticky; top: 0; z-index: 100;
+        }
+        .logo-container img { height: 35px; }
+        .header-right { display: flex; align-items: center; gap: 15px; }
+        .timer { font-size: 18px; font-weight: bold; color: var(--pertamina-red); }
+        .hamburger { font-size: 28px; cursor: pointer; color: var(--pertamina-blue); user-select: none; }
+
+        /* START SCREEN */
+        #start-screen {
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            height: 100vh; text-align: center; padding: 20px; background: #fff;
+        }
+        .start-btn {
+            background: var(--pertamina-blue); color: white; border: none; padding: 15px 40px;
+            font-size: 20px; font-weight: bold; border-radius: 8px; cursor: pointer; margin-top: 20px;
+            transition: 0.3s;
+        }
+        .start-btn:hover { background: #003d75; }
+
+        /* POPUP ALERT */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 1000; justify-content: center; align-items: center;
+        }
+        .modal-box {
+            background: #fff; padding: 30px; border-radius: 10px; text-align: center;
+            width: 90%; max-width: 400px; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .modal-box h3 { margin-top: 0; color: #333; }
+        .modal-buttons { display: flex; justify-content: space-between; gap: 10px; margin-top: 25px; }
+        .btn-yes, .btn-no {
+            flex: 1; padding: 12px; border: none; font-size: 16px; font-weight: bold;
+            border-radius: 5px; cursor: pointer;
+        }
+        .btn-yes { background: var(--pertamina-blue); color: white; }
+        .btn-no { background: var(--pertamina-red); color: white; }
+
+        /* MAIN EXAM AREA */
+        #exam-area { display: none; }
+        .container {
+            max-width: 800px; margin: 20px auto; background: #fff; padding: 30px;
+            border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); min-height: 400px;
+        }
+        
+        /* QUESTION STYLES */
+        .question-header { display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 2px solid #eee; padding-bottom: 10px;}
+        .q-number { font-size: 18px; font-weight: bold; color: var(--pertamina-blue); }
+        .q-category { font-size: 14px; color: #666; font-style: italic; }
+        .question-text { font-size: 16px; margin-bottom: 20px; line-height: 1.5; font-weight: 500;}
+        
+        .options { list-style: none; padding: 0; margin: 0; }
+        .options li { margin-bottom: 10px; }
+        .options label {
+            display: flex; align-items: center; padding: 12px 15px; border: 1px solid #ddd;
+            border-radius: 6px; cursor: pointer; transition: 0.2s; background: #fdfdfd;
+        }
+        .options label:hover { background: #f0f8ff; border-color: var(--pertamina-blue); }
+        .options input[type="radio"] { margin-right: 15px; transform: scale(1.3); }
+
+        /* NAVIGATION BUTTONS */
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 30px; }
+        .nav-btn {
+            padding: 10px 20px; font-size: 16px; font-weight: bold; border: none;
+            border-radius: 5px; cursor: pointer; background: #ddd; color: #333; transition: 0.2s;
+        }
+        .nav-btn:hover:not(:disabled) { background: #ccc; }
+        .nav-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        #btn-next { background: var(--pertamina-blue); color: white; }
+        #btn-next:hover:not(:disabled) { background: #003d75; }
+        #btn-finish { background: var(--pertamina-green); color: white; display: none; }
+
+        /* SIDEBAR / SLIDE MENU */
+        #sidebar {
+            position: fixed; top: 0; right: -320px; width: 300px; height: 100%;
+            background: #fff; box-shadow: -2px 0 10px rgba(0,0,0,0.1); z-index: 200;
+            transition: right 0.3s ease; display: flex; flex-direction: column;
+        }
+        #sidebar.open { right: 0; }
+        .sidebar-header {
+            padding: 15px 20px; background: var(--pertamina-blue); color: white;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .close-btn { font-size: 24px; cursor: pointer; }
+        .progress-text { padding: 15px 20px; text-align: center; font-weight: bold; border-bottom: 1px solid #eee; }
+        
+        .grid-container {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
+            padding: 20px; overflow-y: auto;
+        }
+        .grid-item {
+            aspect-ratio: 1; display: flex; justify-content: center; align-items: center;
+            background: var(--unanswered-color); border-radius: 5px; font-weight: bold;
+            cursor: pointer; font-size: 14px; transition: 0.2s; border: 2px solid transparent;
+        }
+        .grid-item.answered { background: var(--answered-color); color: #000; }
+        .grid-item.active { border: 2px solid var(--pertamina-blue); }
+
+        /* RESULT SCREEN */
+        #result-screen { display: none; text-align: center; padding: 50px 20px; }
+        .score-box {
+            background: #e8f5e9; border: 2px solid var(--pertamina-green);
+            padding: 30px; border-radius: 10px; max-width: 500px; margin: 0 auto;
+        }
+
+        /* RESPONSIVE DESIGN */
+        @media (max-width: 600px) {
+            .container { margin: 10px; padding: 20px; }
+            .nav-btn { padding: 10px 15px; font-size: 14px; }
+            #sidebar { width: 85%; right: -100%; }
+            .grid-item { font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- START SCREEN -->
+    <div id="start-screen">
+        <img src="img/logo.png " style="width: 10%; height: auto;" alt="Logo">
+        <h2>Portal Assessment Calon Pekerja</h2>
+        <p>Kandidat: <strong>2026</strong></p>
+        <p>Selamat Berjuang</p>
+        <button class="start-btn" onclick="showPopup()">Mulai Ujian</button>
+    </div>
+
+    <!-- POPUP ALERT -->
+    <div class="modal-overlay" id="popup">
+        <div class="modal-box">
+            <h3>Konfirmasi</h3>
+            <p>Apakah Anda siap mengikuti ujian ini?</p>
+            <div class="modal-buttons">
+                <button class="btn-yes" onclick="startExam()">Iya, Siap</button>
+                <button class="btn-no" onclick="closePopup()">Tidak</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXAM AREA -->
+    <div id="exam-area">
+        <header>
+            <div class="logo-container">
+                <img src="img/pertamina.png">
+            </div>
+            <div class="header-right">
+                <div class="timer" id="time">90:00</div>
+                <div class="hamburger" onclick="toggleSidebar()">&#9776;</div>
+            </div>
+        </header>
+
+        <div class="container">
+            <div class="question-header">
+                <div class="q-number" id="q-number">Soal 1 / 200</div>
+                <div class="q-category" id="q-category">Kategori</div>
+            </div>
+            
+            <div class="question-text" id="q-text">Teks soal akan muncul di sini.</div>
+            
+            <ul class="options" id="q-options">
+                <!-- Opsi Jawaban -->
+            </ul>
+
+            <div class="nav-buttons">
+                <button id="btn-prev" class="nav-btn" onclick="prevQuestion()">&#8592; Sebelumnya</button>
+                <button id="btn-next" class="nav-btn" onclick="nextQuestion()">Selanjutnya &#8594;</button>
+                <button id="btn-finish" class="nav-btn" onclick="submitExam()">Selesai Ujian</button>
+            </div>
+        </div>
+
+        <!-- SIDEBAR NAV -->
+        <div id="sidebar">
+            <div class="sidebar-header">
+                <span style="font-weight: bold;">Navigasi Soal</span>
+                <span class="close-btn" onclick="toggleSidebar()">&times;</span>
+            </div>
+            <div class="progress-text" id="progress-text">Terjawab: 0 dari 200 soal</div>
+            <div class="grid-container" id="grid-container">
+                <!-- Kotak nomor soal -->
+            </div>
+        </div>
+    </div>
+
+    <!-- RESULT SCREEN -->
+    <div id="result-screen">
+        <img src="img/pertamina.png">
+        <div class="score-box">
+            <h2 style="color: var(--pertamina-blue);">Ujian Selesai!</h2>
+            <p>Terima kasih <strong>Calon Kandidat</strong> telah menyelesaikan assessment ini.</p>
+            <h1 id="final-score" style="color: var(--pertamina-green); font-size: 48px; margin: 10px 0;">0</h1>
+            <p id="score-detail">Anda menjawab benar 0 dari 200 soal.</p>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA SOAL ---
+        // Anda dapat menimpa/mengganti array 'questions' ini dengan 100 soal yang ada di balasan sebelumnya.
+    const questions = [
+  // ==========================================
+  // BAGIAN 1: TKD VERBAL (40 SOAL)
+  // ==========================================
+  // SINONIM (1-10)
+  { category: "Verbal (Sinonim)", question: "EVOKASI = ...", options: ["A. Penilaian", "B. Penggugah rasa", "C. Penyelamatan", "D. Pengungsian", "E. Pemahaman"], answer: 1 },
+  { category: "Verbal (Sinonim)", question: "TENDENSI = ...", options: ["A. Ketegangan", "B. Kesamaan", "C. Kecenderungan", "D. Kepastian", "E. Kemiringan"], answer: 2 },
+  { category: "Verbal (Sinonim)", question: "FRIKSI = ...", options: ["A. Perpecahan", "B. Gesekan", "C. Gabungan", "D. Putusan", "E. Tarikan"], answer: 1 },
+  { category: "Verbal (Sinonim)", question: "PARADOKS = ...", options: ["A. Lawan asas", "B. Kesesuaian", "C. Perbandingan", "D. Sejalan", "E. Persamaan"], answer: 0 },
+  { category: "Verbal (Sinonim)", question: "KORELASI = ...", options: ["A. Perbedaan", "B. Hubungan", "C. Hambatan", "D. Kesimpulan", "E. Pertemuan"], answer: 1 },
+  { category: "Verbal (Sinonim)", question: "IMPLISIT = ...", options: ["A. Tersirat", "B. Jelas", "C. Nyata", "D. Terbuka", "E. Tepat"], answer: 0 },
+  { category: "Verbal (Sinonim)", question: "ELIT = ...", options: ["A. Tertinggal", "B. Umum", "C. Terpandang", "D. Biasa", "E. Dasar"], answer: 2 },
+  { category: "Verbal (Sinonim)", question: "IMPLEMENTASI = ...", options: ["A. Gagasan", "B. Penerapan", "C. Rencana", "D. Hasil", "E. Kegagalan"], answer: 1 },
+  { category: "Verbal (Sinonim)", question: "KONKLUSI = ...", options: ["A. Pengantar", "B. Teori", "C. Wacana", "D. Proses", "E. Kesimpulan"], answer: 4 },
+  { category: "Verbal (Sinonim)", question: "AFIRMASI = ...", options: ["A. Penolakan", "B. Penegasan", "C. Permintaan", "D. Pertanyaan", "E. Perintah"], answer: 1 },
+
+  // ANTONIM (11-20)
+  { category: "Verbal (Antonim)", question: "TENTATIF >< ...", options: ["A. Pasti", "B. Sementara", "C. Ragu-ragu", "D. Terencana", "E. Kebetulan"], answer: 0 },
+  { category: "Verbal (Antonim)", question: "EKSPLISIT >< ...", options: ["A. Nyata", "B. Tepat", "C. Implisit", "D. Terbuka", "E. Jelas"], answer: 2 },
+  { category: "Verbal (Antonim)", question: "PROGRESIF >< ...", options: ["A. Maju", "B. Regresif", "C. Aktif", "D. Pasif", "E. Dinamis"], answer: 1 },
+  { category: "Verbal (Antonim)", question: "SPORADIS >< ...", options: ["A. Jarang", "B. Terpisah", "C. Rutin", "D. Berhenti", "E. Meningkat"], answer: 2 },
+  { category: "Verbal (Antonim)", question: "KONKRET >< ...", options: ["A. Nyata", "B. Asli", "C. Abstrak", "D. Palsu", "E. Benda"], answer: 2 },
+  { category: "Verbal (Antonim)", question: "AKTUAL >< ...", options: ["A. Fiktif", "B. Baru", "C. Nyata", "D. Kini", "E. Akurat"], answer: 0 },
+  { category: "Verbal (Antonim)", question: "MAYORITAS >< ...", options: ["A. Umum", "B. Minoritas", "C. Kebanyakan", "D. Dominan", "E. Sebagian"], answer: 1 },
+  { category: "Verbal (Antonim)", question: "ELASTIS >< ...", options: ["A. Lentur", "B. Putus", "C. Kaku", "D. Padat", "E. Melar"], answer: 2 },
+  { category: "Verbal (Antonim)", question: "STATIS >< ...", options: ["A. Diam", "B. Tetap", "C. Berhenti", "D. Dinamis", "E. Pasif"], answer: 3 },
+  { category: "Verbal (Antonim)", question: "DEFISIT >< ...", options: ["A. Kurang", "B. Surplus", "C. Gagal", "D. Hutang", "E. Laba"], answer: 1 },
+
+  // ANALOGI (21-30)
+  { category: "Verbal (Analogi)", question: "KILANG : MINYAK = ...", options: ["A. Hutan : Pohon", "B. Gudang : Barang", "C. Laut : Ikan", "D. Sekolah : Guru", "E. Pabrik : Asap"], answer: 1 },
+  { category: "Verbal (Analogi)", question: "SPBU : KENDARAAN = STOPKONTAK : ...", options: ["A. Listrik", "B. Kabel", "C. Steker", "D. Televisi", "E. Saklar"], answer: 2 },
+  { category: "Verbal (Analogi)", question: "ARUS LISTRIK : AMPERE = SUHU : ...", options: ["A. Celcius", "B. Panas", "C. Cuaca", "D. Meter", "E. Kalori"], answer: 0 },
+  { category: "Verbal (Analogi)", question: "MOTOR : RODA = KAPAL : ...", options: ["A. Jangkar", "B. Baling-baling", "C. Layar", "D. Laut", "E. Nahkoda"], answer: 1 },
+  { category: "Verbal (Analogi)", question: "GEMPA : SEISMOGRAF = TEKANAN UDARA : ...", options: ["A. Celcius", "B. Anemometer", "C. Termometer", "D. Barometer", "E. Higrometer"], answer: 3 },
+  { category: "Verbal (Analogi)", question: "MATA : MELIHAT = TELINGA : ...", options: ["A. Suara", "B. Bising", "C. Hidung", "D. Tuli", "E. Mendengar"], answer: 4 },
+  { category: "Verbal (Analogi)", question: "PIPA : GAS = KABEL : ...", options: ["A. Plastik", "B. Tembaga", "C. Listrik", "D. Komputer", "E. Lampu"], answer: 2 },
+  { category: "Verbal (Analogi)", question: "DIREKTUR : PERUSAHAAN = NAHKODA : ...", options: ["A. Laut", "B. Kapal", "C. ABK", "D. Pelabuhan", "E. Jangkar"], answer: 1 },
+  { category: "Verbal (Analogi)", question: "MOBIL : BENSIN = MANUSIA : ...", options: ["A. Minum", "B. Energi", "C. Makanan", "D. Udara", "E. Olahraga"], answer: 2 },
+  { category: "Verbal (Analogi)", question: "GURU : MURID = DOKTER : ...", options: ["A. Resep", "B. Pasien", "C. Obat", "D. Rumah Sakit", "E. Perawat"], answer: 1 },
+
+  // SILOGISME & LOGIKA (31-40)
+  { category: "Verbal (Silogisme)", question: "Semua insinyur lapangan Pertamina wajib memakai APD. Sebagian karyawan di area kilang adalah insinyur lapangan. Kesimpulannya...", options: ["A. Semua karyawan di kilang memakai APD.", "B. Sebagian karyawan di kilang memakai APD.", "C. Semua yang memakai APD adalah insinyur.", "D. Sebagian insinyur tidak di area kilang.", "E. Tidak ada kesimpulan yang benar."], answer: 1 },
+  { category: "Verbal (Silogisme)", question: "Jika produksi LPG meningkat, maka distribusi ke daerah lancar. Saat ini distribusi tidak lancar. Kesimpulannya...", options: ["A. Produksi LPG meningkat.", "B. Produksi LPG tidak meningkat.", "C. Distribusi terhambat cuaca.", "D. Masyarakat kekurangan LPG.", "E. Produksi berlebih."], answer: 1 },
+  { category: "Verbal (Silogisme)", question: "Semua mahasiswa tingkat akhir menyusun skripsi. Sebagian mahasiswa magang adalah mahasiswa tingkat akhir. Kesimpulannya...", options: ["A. Semua mahasiswa magang menyusun skripsi.", "B. Sebagian mahasiswa magang menyusun skripsi.", "C. Tidak ada mahasiswa magang yang menyusun skripsi.", "D. Semua yang menyusun skripsi adalah mahasiswa magang.", "E. Skripsi disusun sebelum magang."], answer: 1 },
+  { category: "Verbal (Silogisme)", question: "Jika mesin pompa rusak, alarm berbunyi. Saat ini alarm tidak berbunyi. Kesimpulannya...", options: ["A. Mesin baru dimatikan.", "B. Alarm rusak.", "C. Operator tertidur.", "D. Mesin pompa tidak rusak.", "E. Sensor terputus."], answer: 3 },
+  { category: "Verbal (Silogisme)", question: "Semua karyawan BUMN mengikuti pelatihan AKHLAK. Budi adalah karyawan Pertamina (BUMN). Kesimpulannya...", options: ["A. Budi tidak mengikuti pelatihan.", "B. Budi mungkin mengikuti pelatihan.", "C. Budi mengikuti pelatihan AKHLAK.", "D. Budi pelatih AKHLAK.", "E. Sebagian BUMN mengikuti pelatihan."], answer: 2 },
+  { category: "Verbal (Silogisme)", question: "Tidak ada pekerja migas yang tidak disiplin. Andi adalah pekerja migas. Kesimpulannya...", options: ["A. Andi tidak disiplin.", "B. Andi pekerja yang disiplin.", "C. Andi sering terlambat.", "D. Andi disiplin jika ada atasan.", "E. Disiplin syarat menjadi pekerja."], answer: 1 },
+  { category: "Verbal (Logika)", question: "Semua A adalah B. Beberapa C adalah A. Kesimpulannya...", options: ["A. Semua B adalah C.", "B. Semua C adalah B.", "C. Beberapa C adalah B.", "D. Tidak ada C yang B.", "E. Beberapa C bukan B."], answer: 2 },
+  { category: "Verbal (Silogisme)", question: "Sebagian direktur menyukai kopi. Semua direktur memakai dasi. Kesimpulannya...", options: ["A. Semua yang memakai dasi menyukai kopi.", "B. Sebagian yang memakai dasi menyukai kopi.", "C. Semua yang menyukai kopi memakai dasi.", "D. Tidak ada direktur yang memakai dasi.", "E. Kopi disukai oleh yang tidak berdasi."], answer: 1 },
+  { category: "Verbal (Logika Analitik)", question: "Rapat dihadiri oleh A, B, C, D. A datang setelah C. B datang sebelum D, dan D datang sebelum C. Siapa yang datang terakhir?", options: ["A. A", "B. B", "C. C", "D. D", "E. A dan D"], answer: 0 },
+  { category: "Verbal (Logika Analitik)", question: "Pipa minyak P lebih panjang dari Q. Pipa R lebih pendek dari S. Jika Pipa Q lebih panjang dari Pipa S, pipa mana yang paling pendek?", options: ["A. P", "B. Q", "C. R", "D. S", "E. P dan R"], answer: 2 },
+
+  // ==========================================
+  // BAGIAN 2: TKD NUMERIK (40 SOAL)
+  // ==========================================
+  // DERET ANGKA (41-55)
+  { category: "Numerik (Deret)", question: "4, 8, 16, 32, 64, ...", options: ["A. 100", "B. 112", "C. 128", "D. 132", "E. 256"], answer: 2 },
+  { category: "Numerik (Deret)", question: "100, 95, 85, 70, 50, ...", options: ["A. 20", "B. 25", "C. 30", "D. 35", "E. 40"], answer: 1 },
+  { category: "Numerik (Deret)", question: "1, 4, 9, 16, 25, ...", options: ["A. 30", "B. 32", "C. 36", "D. 40", "E. 49"], answer: 2 },
+  { category: "Numerik (Deret)", question: "5, 10, 20, 40, 80, ...", options: ["A. 100", "B. 120", "C. 140", "D. 160", "E. 200"], answer: 3 },
+  { category: "Numerik (Deret)", question: "1, 3, 7, 15, 31, ...", options: ["A. 60", "B. 61", "C. 62", "D. 63", "E. 64"], answer: 3 },
+  { category: "Numerik (Deret)", question: "11, 22, 33, 44, 55, ...", options: ["A. 60", "B. 66", "C. 77", "D. 88", "E. 99"], answer: 1 },
+  { category: "Numerik (Deret)", question: "120, 60, 30, 15, ...", options: ["A. 10", "B. 8.5", "C. 7.5", "D. 5", "E. 0"], answer: 2 },
+  { category: "Numerik (Deret)", question: "2, 3, 5, 8, 12, ...", options: ["A. 15", "B. 16", "C. 17", "D. 18", "E. 19"], answer: 2 },
+  { category: "Numerik (Deret)", question: "100, 50, 200, 100, 400, ...", options: ["A. 200", "B. 300", "C. 150", "D. 800", "E. 500"], answer: 0 },
+  { category: "Numerik (Deret)", question: "1, 1, 2, 3, 5, 8, ...", options: ["A. 10", "B. 13", "C. 11", "D. 12", "E. 15"], answer: 1 },
+  { category: "Numerik (Deret)", question: "7, 14, 21, 28, ...", options: ["A. 31", "B. 32", "C. 35", "D. 37", "E. 42"], answer: 2 },
+  { category: "Numerik (Deret)", question: "81, 27, 9, 3, ...", options: ["A. 0", "B. -3", "C. 1", "D. 0.3", "E. 2"], answer: 2 },
+  { category: "Numerik (Deret)", question: "5, 6, 8, 11, ...", options: ["A. 12", "B. 13", "C. 14", "D. 17", "E. 15"], answer: 4 },
+  { category: "Numerik (Deret)", question: "1, 2, 4, 7, 11, 16, ...", options: ["A. 20", "B. 21", "C. 22", "D. 23", "E. 24"], answer: 2 },
+  { category: "Numerik (Deret)", question: "3, 5, 9, 15, 23, ...", options: ["A. 33", "B. 31", "C. 29", "D. 27", "E. 35"], answer: 0 },
+
+  // HITUNGAN CEPAT (56-65)
+  { category: "Numerik (Hitung Cepat)", question: "Berapa 15% dari 2.000.000?", options: ["A. 150.000", "B. 200.000", "C. 250.000", "D. 300.000", "E. 350.000"], answer: 3 },
+  { category: "Numerik (Hitung Cepat)", question: "Hasil dari 0.75 + 1/4 - 10% adalah...", options: ["A. 0.80", "B. 0.85", "C. 0.90", "D. 1.00", "E. 1.10"], answer: 2 },
+  { category: "Numerik (Hitung Cepat)", question: "Jika x = 5 dan y = 3, nilai dari (x^2 - y^2) / (x - y) adalah...", options: ["A. 2", "B. 4", "C. 8", "D. 15", "E. 16"], answer: 2 },
+  { category: "Numerik (Hitung Cepat)", question: "Akar kuadrat dari 625 dibagi 5 adalah...", options: ["A. 3", "B. 4", "C. 5", "D. 15", "E. 25"], answer: 2 },
+  { category: "Numerik (Hitung Cepat)", question: "3/8 berbanding 1/4 sama dengan...", options: ["A. 3 : 2", "B. 2 : 3", "C. 1 : 2", "D. 3 : 4", "E. 4 : 3"], answer: 0 },
+  { category: "Numerik (Hitung Cepat)", question: "Berapa 25% dari 400?", options: ["A. 100", "B. 150", "C. 200", "D. 250", "E. 300"], answer: 0 },
+  { category: "Numerik (Hitung Cepat)", question: "Hasil dari 2/3 + 1/6 adalah...", options: ["A. 3/9", "B. 5/6", "C. 4/6", "D. 1", "E. 1/2"], answer: 1 },
+  { category: "Numerik (Hitung Cepat)", question: "Nilai dari 12^2 adalah...", options: ["A. 124", "B. 132", "C. 144", "D. 156", "E. 164"], answer: 2 },
+  { category: "Numerik (Hitung Cepat)", question: "12 x 15 / 5 = ...", options: ["A. 24", "B. 30", "C. 36", "D. 40", "E. 45"], answer: 2 },
+  { category: "Numerik (Hitung Cepat)", question: "Pecahan yang senilai dengan 75% adalah...", options: ["A. 1/4", "B. 1/3", "C. 2/3", "D. 2/5", "E. 3/4"], answer: 4 },
+
+  // MATEMATIKA CERITA (66-80)
+  { category: "Matematika (Perbandingan)", question: "Suatu proyek kilang dikerjakan 12 orang selesai 15 hari. Jika ingin selesai 10 hari, tambahan pekerja yang dibutuhkan?", options: ["A. 4 orang", "B. 6 orang", "C. 8 orang", "D. 12 orang", "E. 18 orang"], answer: 1 },
+  { category: "Matematika (Jarak)", question: "Truk tangki Pertamina melaju 60 km/jam. Jarak tempuh dalam 2,5 jam?", options: ["A. 120 km", "B. 140 km", "C. 150 km", "D. 180 km", "E. 200 km"], answer: 2 },
+  { category: "Matematika (Volume)", question: "Tangki minyak tabung berjari-jari 7m dan tinggi 10m. Volume maksimum? (Pi=22/7)", options: ["A. 1540 m3", "B. 2200 m3", "C. 3080 m3", "D. 4400 m3", "E. 6160 m3"], answer: 0 },
+  { category: "Matematika (Keuntungan)", question: "Keuntungan BBM di SPBU Rp250 per liter. Terjual 8.000 liter/hari. Keuntungan seminggu?", options: ["A. Rp 2 juta", "B. Rp 10 juta", "C. Rp 14 juta", "D. Rp 15 juta", "E. Rp 20 juta"], answer: 2 },
+  { category: "Matematika (Persentase)", question: "Target penjualan SPBU 500 KL di bulan pertama. Bulan kedua target naik 20%. Target bulan kedua?", options: ["A. 520 KL", "B. 550 KL", "C. 600 KL", "D. 650 KL", "E. 700 KL"], answer: 2 },
+  { category: "Matematika (Geometri)", question: "Luas area kilang berbentuk lingkaran diameter 28 meter? (Pi=22/7)", options: ["A. 88 m2", "B. 176 m2", "C. 616 m2", "D. 1232 m2", "E. 2464 m2"], answer: 2 },
+  { category: "Matematika (Diskon)", question: "Pembelian sparepart industri Rp 4.000.000 diskon 15%. Harga setelah diskon?", options: ["A. Rp 3.200.000", "B. Rp 3.400.000", "C. Rp 3.600.000", "D. Rp 3.800.000", "E. Rp 4.150.000"], answer: 1 },
+  { category: "Matematika (Peluang)", question: "Di gudang ada 5 APD merah, 3 kuning, 2 biru. Peluang terambil APD kuning?", options: ["A. 1/10", "B. 2/10", "C. 3/10", "D. 5/10", "E. 1/3"], answer: 2 },
+  { category: "Matematika (Skala)", question: "Sketsa AutoCAD SPBU berskala 1:150. Panjang di layar 20 cm. Panjang sebenarnya?", options: ["A. 15 m", "B. 20 m", "C. 30 m", "D. 35 m", "E. 45 m"], answer: 2 },
+  { category: "Matematika (Kecepatan)", question: "Mesin pompa mengisi 15 liter dalam 3 menit. Waktu untuk mengisi 40 liter?", options: ["A. 5 menit", "B. 6 menit", "C. 7 menit", "D. 8 menit", "E. 9 menit"], answer: 3 },
+  { category: "Matematika (Perbandingan Berbalik)", question: "Tiang 2m bayangan 1m. Menara kilang bayangan 25m, tinggi menara kilang adalah...", options: ["A. 12.5m", "B. 25m", "C. 50m", "D. 75m", "E. 100m"], answer: 2 },
+  { category: "Matematika (Netto)", question: "Bruto beras 100 kg dengan tara 2%. Berat netto adalah...", options: ["A. 98 kg", "B. 99 kg", "C. 102 kg", "D. 97 kg", "E. 95 kg"], answer: 0 },
+  { category: "Matematika (Waktu Papasan)", question: "Truk A 40 km/jam, Truk B 60 km/jam bergerak berlawanan. Jarak 100 km. Waktu papasan?", options: ["A. 30 menit", "B. 1 jam", "C. 1.5 jam", "D. 2 jam", "E. 45 menit"], answer: 1 },
+  { category: "Matematika (Debit)", question: "Debit pipa minyak 5 liter/detik. Volume yang mengalir dalam 1 menit adalah...", options: ["A. 50 liter", "B. 150 liter", "C. 300 liter", "D. 500 liter", "E. 600 liter"], answer: 2 },
+  { category: "Matematika (Rata-rata)", question: "IPK mahasiswa sem 1 adalah 3.15. Target lulus sem 6 (6 semester) rata-rata 3.50. Berapa total nilai IP yang harus dikejar di 5 semester sisa?", options: ["A. 17.50", "B. 17.85", "C. 18.00", "D. 18.25", "E. 21.00"], answer: 1 }, // 3.5 * 6 = 21; 21 - 3.15 = 17.85
+
+  // ==========================================
+  // BAGIAN 3: BAHASA INGGRIS (30 SOAL)
+  // ==========================================
+  // STRUCTURE & GRAMMAR (81-95)
+  { category: "Bahasa Inggris (Structure)", question: "The field engineer ... the safety equipment before entering the hazardous area yesterday.", options: ["A. wear", "B. is wearing", "C. wore", "D. wearing", "E. has worn"], answer: 2 },
+  { category: "Bahasa Inggris (Conditional)", question: "If the distribution network had been expanded last year, the fuel shortage ... avoided.", options: ["A. will be", "B. would be", "C. would have been", "D. will have been", "E. is"], answer: 2 },
+  { category: "Bahasa Inggris (Structure)", question: "The new induction heating system, ... was installed yesterday, operates efficiently.", options: ["A. who", "B. whom", "C. whose", "D. which", "E. where"], answer: 3 },
+  { category: "Bahasa Inggris (Preposition)", question: "The manager asked the team to submit the report ... Friday at 5 PM.", options: ["A. at", "B. on", "C. in", "D. by", "E. until"], answer: 3 },
+  { category: "Bahasa Inggris (Conjunction)", question: "Despite ... the bad weather, the delivery trucks arrived on time.", options: ["A. of", "B. in", "C. (no preposition)", "D. for", "E. with"], answer: 2 },
+  { category: "Bahasa Inggris (Conjunction)", question: "She is highly skilled in AutoCAD, ... she struggles with 3D animation software.", options: ["A. therefore", "B. besides", "C. moreover", "D. however", "E. thus"], answer: 3 },
+  { category: "Bahasa Inggris (Passive)", question: "The blueprints ... currently being reviewed by the chief architect.", options: ["A. is", "B. are", "C. was", "D. were", "E. has been"], answer: 1 },
+  { category: "Bahasa Inggris (Gerund)", question: "He looks forward to ... the management team next month.", options: ["A. join", "B. joining", "C. joined", "D. joins", "E. will join"], answer: 1 },
+  { category: "Bahasa Inggris (Inversion)", question: "Not only ... the design phase, but they also started the construction.", options: ["A. they finished", "B. did they finish", "C. finished they", "D. they did finish", "E. do they finish"], answer: 1 },
+  { category: "Bahasa Inggris (Gerund)", question: "The mechanic prevented the machine from ... down during the operation.", options: ["A. break", "B. broke", "C. breaking", "D. broken", "E. breaks"], answer: 2 },
+  { category: "Bahasa Inggris (Concord)", question: "Neither the manager nor the engineers ... aware of the sudden schedule change.", options: ["A. was", "B. were", "C. has", "D. is", "E. to be"], answer: 1 },
+  { category: "Bahasa Inggris (Future Perfect)", question: "By the time the inspection is completed, the sun ...", options: ["A. set", "B. sets", "C. will have set", "D. has set", "E. setting"], answer: 2 },
+  { category: "Bahasa Inggris (Tenses)", question: "The manager ... a meeting right now in the head office.", options: ["A. is having", "B. has", "C. had", "D. have", "E. having"], answer: 0 },
+  { category: "Bahasa Inggris (Passive)", question: "The daily production report ... by the assistant yesterday.", options: ["A. writes", "B. is written", "C. was written", "D. wrote", "E. writing"], answer: 2 },
+  { category: "Bahasa Inggris (Reported Speech)", question: "He asked the operator where ...", options: ["A. did the valve locate", "B. the valve was located", "C. does the valve locate", "D. the valve locate", "E. was the valve"], answer: 1 },
+
+  // VOCABULARY & COMPREHENSION (96-110)
+  { category: "Bahasa Inggris (Vocabulary)", question: "The company enforces 'mandatory' safety training. 'Mandatory' is closest in meaning to...", options: ["A. Optional", "B. Recommended", "C. Temporary", "D. Required", "E. Technical"], answer: 3 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "We need to 'evaluate' the performance of the engine. Synonym of evaluate is...", options: ["A. Ignore", "B. Assess", "C. Develop", "D. Purchase", "E. Sell"], answer: 1 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "The word 'revenue' in corporate business context usually refers to...", options: ["A. Expenses", "B. Income", "C. Debts", "D. Employees", "E. Taxes"], answer: 1 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "A 'sustainable' business model is one that...", options: ["A. Depletes resources quickly", "B. Ignores environmental impact", "C. Can be maintained over the long term", "D. Focuses solely on short-term profits", "E. Relies on outdated tech"], answer: 2 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "The technician found a 'flaw' in the circuit. Flaw means...", options: ["A. Perfection", "B. Feature", "C. Defect", "D. Upgrade", "E. Current"], answer: 2 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "The safety gear must be worn 'properly' at all times. Properly means...", options: ["A. Quickly", "B. Correctly", "C. Loosely", "D. Partially", "E. Seldom"], answer: 1 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "The synonym of the word 'Hazard' in HSE procedure is...", options: ["A. Benefit", "B. Support", "C. Safety", "D. Tool", "E. Danger"], answer: 4 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "Maintaining equipment is 'crucial' for offshore safety. Crucial means...", options: ["A. Optional", "B. Minor", "C. Expensive", "D. Rare", "E. Important"], answer: 4 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "Indonesia has an 'abundant' supply of geothermal energy. Abundant means...", options: ["A. Scarce", "B. Limited", "C. Expensive", "D. Toxic", "E. Plentiful"], answer: 4 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "The antonym of 'Artificial' is...", options: ["A. Synthetic", "B. Fake", "C. Made", "D. Imitation", "E. Natural"], answer: 4 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "Oil 'refinery' is a facility where crude oil is...", options: ["A. Extracted from earth", "B. Sold to customers", "C. Processed into useful products", "D. Burned for electricity", "E. Shipped overseas"], answer: 2 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "To 'mitigate' a risk means to...", options: ["A. Increase it", "B. Ignore it", "C. Create it", "D. Reduce its severity", "E. Report it"], answer: 3 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "An 'apprentice' in a workshop is someone who is...", options: ["A. The manager", "B. Learning a trade", "C. Fired", "D. Retiring", "E. Selling tools"], answer: 1 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "The project was 'halted' due to bad weather. Halted means...", options: ["A. Started", "B. Sped up", "C. Stopped", "D. Completed", "E. Financed"], answer: 2 },
+  { category: "Bahasa Inggris (Vocabulary)", question: "A 'lucrative' contract for the oil company implies that it is...", options: ["A. Dangerous", "B. Illegal", "C. Profitable", "D. Short-term", "E. Canceled"], answer: 2 },
+
+  // ==========================================
+  // BAGIAN 4: CORE VALUES AKHLAK BUMN (111-135)
+  // ==========================================
+  { category: "AKHLAK BUMN", question: "Core Values BUMN ditetapkan oleh Kementerian BUMN yang disingkat menjadi...", options: ["A. AKAL", "B. BERKAH", "C. AKHLAK", "D. HEBAT", "E. JUARA"], answer: 2 },
+  { category: "AKHLAK BUMN", question: "Huruf 'A' pertama pada AKHLAK memiliki makna...", options: ["A. Adaptif", "B. Amanah", "C. Adil", "D. Akuntabel", "E. Agamis"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Memegang teguh kepercayaan yang diberikan adalah definisi dari nilai...", options: ["A. Loyal", "B. Amanah", "C. Kompeten", "D. Adaptif", "E. Harmonis"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Terus belajar dan mengembangkan kapabilitas adalah panduan perilaku dari...", options: ["A. Adaptif", "B. Kompeten", "C. Kolaboratif", "D. Amanah", "E. Harmonis"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Saling peduli dan menghargai perbedaan adalah penjabaran dari nilai...", options: ["A. Harmonis", "B. Loyal", "C. Adaptif", "D. Amanah", "E. Kompeten"], answer: 0 },
+  { category: "AKHLAK BUMN", question: "Berdedikasi dan mengutamakan kepentingan Bangsa dan Negara adalah definisi...", options: ["A. Amanah", "B. Kompeten", "C. Kolaboratif", "D. Loyal", "E. Adaptif"], answer: 3 },
+  { category: "AKHLAK BUMN", question: "Terus berinovasi dan antusias dalam menggerakkan ataupun menghadapi perubahan merupakan nilai...", options: ["A. Harmonis", "B. Loyal", "C. Adaptif", "D. Kolaboratif", "E. Kompeten"], answer: 2 },
+  { category: "AKHLAK BUMN", question: "Membangun kerja sama yang sinergis adalah definisi dari...", options: ["A. Kolaboratif", "B. Harmonis", "C. Loyal", "D. Amanah", "E. Kompeten"], answer: 0 },
+  { category: "AKHLAK BUMN", question: "Membantu orang lain belajar dan menyelesaikan tugas dengan kualitas terbaik masuk dalam nilai...", options: ["A. Amanah", "B. Kolaboratif", "C. Kompeten", "D. Loyal", "E. Adaptif"], answer: 2 },
+  { category: "AKHLAK BUMN", question: "Menjaga nama baik sesama karyawan, pimpinan, BUMN, dan Negara adalah wujud perilaku...", options: ["A. Harmonis", "B. Loyal", "C. Amanah", "D. Kompeten", "E. Kolaboratif"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Membangun lingkungan kerja yang kondusif merupakan wujud penerapan nilai...", options: ["A. Adaptif", "B. Kolaboratif", "C. Harmonis", "D. Amanah", "E. Loyal"], answer: 2 },
+  { category: "AKHLAK BUMN", question: "Proaktif dan cepat menyesuaikan diri menjadi lebih baik adalah cerminan nilai...", options: ["A. Kompeten", "B. Adaptif", "C. Loyal", "D. Harmonis", "E. Kolaboratif"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Memberikan kesempatan kepada berbagai pihak untuk berkontribusi adalah panduan perilaku dari...", options: ["A. Amanah", "B. Kompeten", "C. Harmonis", "D. Kolaboratif", "E. Loyal"], answer: 3 },
+  { category: "AKHLAK BUMN", question: "Memenuhi janji dan komitmen serta bertanggung jawab atas tugas mencerminkan...", options: ["A. Amanah", "B. Adaptif", "C. Kolaboratif", "D. Harmonis", "E. Kompeten"], answer: 0 },
+  { category: "AKHLAK BUMN", question: "Menyelaraskan kepentingan pribadi dengan kepentingan organisasi BUMN adalah wujud...", options: ["A. Harmonis", "B. Loyal", "C. Amanah", "D. Adaptif", "E. Kompeten"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Rela berkorban untuk mencapai tujuan yang lebih besar adalah perilaku...", options: ["A. Loyal", "B. Amanah", "C. Kompeten", "D. Kolaboratif", "E. Harmonis"], answer: 0 },
+  { category: "AKHLAK BUMN", question: "Terbuka dalam bekerja sama untuk menghasilkan nilai tambah (added value) merupakan nilai...", options: ["A. Adaptif", "B. Kompeten", "C. Kolaboratif", "D. Harmonis", "E. Amanah"], answer: 2 },
+  { category: "AKHLAK BUMN", question: "Menghargai setiap orang apapun latar belakangnya adalah perilaku...", options: ["A. Loyal", "B. Harmonis", "C. Amanah", "D. Kompeten", "E. Kolaboratif"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Meningkatkan kompetensi diri untuk menjawab tantangan yang selalu berubah adalah nilai...", options: ["A. Adaptif", "B. Kompeten", "C. Loyal", "D. Kolaboratif", "E. Harmonis"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Bertindak proaktif dalam menghadapi tantangan eksternal perusahaan adalah wujud...", options: ["A. Adaptif", "B. Loyal", "C. Harmonis", "D. Amanah", "E. Kolaboratif"], answer: 0 },
+  { category: "AKHLAK BUMN", question: "Menjaga rahasia jabatan dan perusahaan adalah implementasi sikap...", options: ["A. Amanah", "B. Loyal", "C. Kompeten", "D. Kolaboratif", "E. Adaptif"], answer: 1 }, // Loyal meliputi menjaga nama baik dan rahasia negara/perusahaan
+  { category: "AKHLAK BUMN", question: "Menggerakkan pemanfaatan berbagai sumber daya untuk tujuan bersama adalah...", options: ["A. Adaptif", "B. Kolaboratif", "C. Kompeten", "D. Harmonis", "E. Amanah"], answer: 1 },
+  { category: "AKHLAK BUMN", question: "Menghindari konflik kepentingan (Conflict of Interest) dalam pekerjaan sangat erat dengan nilai...", options: ["A. Amanah", "B. Adaptif", "C. Kompeten", "D. Harmonis", "E. Kolaboratif"], answer: 0 }, // Bagian dari integritas/Amanah
+  { category: "AKHLAK BUMN", question: "Tidak diskriminatif terhadap suku, agama, dan ras rekan kerja adalah cerminan...", options: ["A. Harmonis", "B. Adaptif", "C. Kompeten", "D. Loyal", "E. Kolaboratif"], answer: 0 },
+  { category: "AKHLAK BUMN", question: "Pegawai Pertamina yang menemukan inovasi alat baru di kilang mengimplementasikan nilai...", options: ["A. Harmonis", "B. Adaptif", "C. Amanah", "D. Loyal", "E. Kolaboratif"], answer: 1 },
+
+  // ==========================================
+  // BAGIAN 5: PENGETAHUAN PERUSAHAAN (PERTAMINA) (136-160)
+  // ==========================================
+  { category: "Pertamina (Profil)", question: "PT Pertamina (Persero) adalah BUMN yang bergerak di bidang...", options: ["A. Perbankan", "B. Infrastruktur", "C. Energi", "D. Telekomunikasi", "E. Pertanian"], answer: 2 },
+  { category: "Pertamina (Subholding)", question: "Subholding Pertamina yang berfokus pada kegiatan eksplorasi dan produksi (Upstream) adalah...", options: ["A. PT Pertamina Hulu Energi (PHE)", "B. PT Pertamina Patra Niaga", "C. PT Kilang Pertamina Internasional", "D. PT Pertamina Power Indonesia", "E. PT PGN"], answer: 0 },
+  { category: "Pertamina (Subholding)", question: "PT Pertamina Patra Niaga (PPN) adalah Subholding Pertamina yang menjalankan bisnis...", options: ["A. Eksplorasi (Upstream)", "B. Pengolahan Kilang (Refining)", "C. Commercial & Trading", "D. Geothermal", "E. Perkapalan"], answer: 2 },
+  { category: "Pertamina (Subholding)", question: "Subholding Gas dari Pertamina Group dikelola oleh entitas...", options: ["A. PLN", "B. PGN (Perusahaan Gas Negara)", "C. PHE", "D. PIS", "E. KPI"], answer: 1 },
+  { category: "Pertamina (Subholding)", question: "PT Kilang Pertamina Internasional (KPI) membawahi kegiatan...", options: ["A. Pencarian cadangan minyak", "B. Penjualan BBM di SPBU", "C. Pengolahan/Refining & Petrochemical", "D. Pengiriman BBM via Kapal", "E. Energi Terbarukan"], answer: 2 },
+  { category: "Pertamina (Subholding)", question: "Pengiriman komoditas energi melalui jalur laut (Integrated Marine Logistics) dikelola oleh...", options: ["A. PT Pertamina Hulu Energi", "B. PT Pertamina Patra Niaga", "C. PT Pertamina International Shipping (PIS)", "D. PT Pelindo", "E. PT PAL"], answer: 2 },
+  { category: "Pertamina (Produk)", question: "Produk bensin (gasoline) andalan Pertamina yang memiliki nilai oktan (RON) 92 adalah...", options: ["A. Premium", "B. Pertalite", "C. Pertamax", "D. Pertamax Turbo", "E. Dexlite"], answer: 2 },
+  { category: "Pertamina (Produk)", question: "BBM ramah lingkungan dengan RON tertinggi yaitu 98 milik Pertamina disebut...", options: ["A. Pertamax", "B. Pertamax Turbo", "C. Pertalite", "D. Pertamina Dex", "E. Biosolar"], answer: 1 },
+  { category: "Pertamina (Produk)", question: "Produk BBM Pertamina yang dikhususkan untuk kendaraan bermesin diesel modern berkualitas tinggi adalah...", options: ["A. Pertamax Turbo", "B. Dexlite", "C. Pertamina Dex", "D. Biosolar", "E. Avtur"], answer: 2 },
+  { category: "Pertamina (Produk)", question: "Bahan bakar produksi Pertamina yang digunakan khusus untuk pesawat terbang bermesin turbin adalah...", options: ["A. Avgas", "B. Avtur", "C. Kerosene", "D. MFO", "E. IDO"], answer: 1 },
+  { category: "Pertamina (Produk)", question: "LPG (Liquefied Petroleum Gas) tabung hijau 3 kg yang disubsidi pemerintah sering disebut juga...", options: ["A. Bright Gas", "B. Elpiji Melon", "C. Blue Gas", "D. Gas Alam", "E. Biogas"], answer: 1 },
+  { category: "Pertamina (Aplikasi)", question: "Aplikasi digital resmi dari Pertamina untuk sistem pembayaran dan penyaluran BBM Subsidi Tepat adalah...", options: ["A. PeduliLindungi", "B. MyPertamina", "C. LinkAja", "D. Pertamina Go", "E. PLN Mobile"], answer: 1 },
+  { category: "Pertamina (EBT)", question: "Pengembangan Pembangkit Listrik Tenaga Panas Bumi di Pertamina dikelola oleh anak perusahaan...", options: ["A. Pertamina Geothermal Energy (PGE)", "B. Pertamina Hulu Energi", "C. Perusahaan Gas Negara", "D. Elnusa", "E. Patra Jasa"], answer: 0 },
+  { category: "Pertamina (CSR)", question: "Program Tanggung Jawab Sosial dan Lingkungan (TJSL) Pertamina sering disebut sebagai program...", options: ["A. Kemitraan", "B. CSR (Corporate Social Responsibility)", "C. Hibah BUMN", "D. Pajak Lingkungan", "E. Kompensasi"], answer: 1 },
+  { category: "Pertamina (Sejarah)", question: "Hari ulang tahun PT Pertamina (Persero) diperingati setiap tanggal...", options: ["A. 17 Agustus", "B. 10 Desember", "C. 1 Oktober", "D. 28 Oktober", "E. 10 November"], answer: 1 }, // 10 Desember 1957
+  { category: "Pertamina (Bisnis)", question: "SPBU singkatan dari...", options: ["A. Stasiun Pengisian Bahan Bakar Umum", "B. Sentra Pelayanan Bensin Umum", "C. Stasiun Pengangkutan Bensin Umum", "D. Sistem Penjualan Bahan Bakar Umum", "E. Stasiun Pembelian Bensin Umum"], answer: 0 },
+  { category: "Pertamina (Visi)", question: "Visi Pertamina adalah menjadi perusahaan energi nasional kelas...", options: ["A. Daerah", "B. Asia Tenggara", "C. Dunia (World Class)", "D. Berkembang", "E. BUMN"], answer: 2 },
+  { category: "Pertamina (Produk)", question: "Pertalite yang merupakan BBM Penugasan memiliki nilai Research Octane Number (RON) sebesar...", options: ["A. 88", "B. 90", "C. 92", "D. 95", "E. 98"], answer: 1 },
+  { category: "Pertamina (Kilang)", question: "Salah satu kilang minyak terbesar milik Pertamina (Refinery Unit IV) berlokasi di daerah...", options: ["A. Dumai", "B. Plaju", "C. Balikpapan", "D. Cilacap", "E. Balongan"], answer: 3 },
+  { category: "Pertamina (Produk)", question: "Merek pelumas (oli) kendaraan bermotor roda dua yang diproduksi oleh Pertamina Lubricants adalah...", options: ["A. Fastron", "B. Mesran", "C. Enduro", "D. Meditran", "E. Prima XP"], answer: 2 }, // Fastron untuk mobil, Enduro untuk motor
+  { category: "Pertamina (Slogan)", question: "Dalam SPBU Pertamina, sering didengar salam standar pelayanan yaitu...", options: ["A. Selamat pagi, silakan isi", "B. Mulai dari nol ya, Kak", "C. Silakan bayar di kasir", "D. Maju terus pantang mundur", "E. BUMN Hadir untuk Negeri"], answer: 1 },
+  { category: "Pertamina (Produk)", question: "Gas rumah tangga non-subsidi kemasan warna pink produksi Pertamina dipasarkan dengan nama...", options: ["A. Elpiji", "B. Bright Gas", "C. Musicool", "D. Breezon", "E. Vi-Gas"], answer: 1 },
+  { category: "Pertamina (Aviation)", question: "Bahan bakar untuk pesawat kecil bermesin piston yang disuplai Pertamina adalah...", options: ["A. Avtur", "B. Avgas (Aviation Gasoline)", "C. Kerosene", "D. Dexlite", "E. MFO"], answer: 1 },
+  { category: "Pertamina (Lingkungan)", question: "BBM jenis Biosolar (B30/B35) merupakan campuran antara Solar konvensional dengan...", options: ["A. Etanol", "B. Metanol", "C. FAME (Fatty Acid Methyl Ester) dari Sawit", "D. Gas Alam", "E. Minyak Jarak"], answer: 2 },
+  { category: "Pertamina (Grup)", question: "Anak perusahaan Pertamina yang melayani jasa konstruksi, pengeboran, dan pemeliharaan lapangan migas adalah...", options: ["A. Patra Jasa", "B. Pelita Air", "C. Elnusa", "D. Tugu Pratama", "E. Pertamedika"], answer: 2 },
+
+  // ==========================================
+  // BAGIAN 6: TEKNIS, K3 (HSE) & KOMPUTER/AUTOCAD (161-200)
+  // ==========================================
+  // K3 / HSE (161-170)
+  { category: "K3 / HSE", question: "Tindakan preventif utama bagi engineer saat memasuki area fasilitas operasi migas adalah menggunakan...", options: ["A. Pakaian santai", "B. Alat Pelindung Diri (APD) lengkap", "C. Kamera dokumentasi", "D. Ponsel", "E. Kendaraan pribadi"], answer: 1 },
+  { category: "K3 / HSE", question: "Di area proyek minyak dan gas, helm keselamatan (safety helmet) berwarna putih umumnya digunakan oleh...", options: ["A. Engineer / Manajer / Supervisor", "B. Pekerja Umum", "C. Petugas Keamanan", "D. Operator Forklift", "E. Tamu (Visitor)"], answer: 0 },
+  { category: "K3 / HSE", question: "Kepanjangan dari K3 dalam dunia industri adalah...", options: ["A. Keamanan, Ketertiban, dan Kedisiplinan", "B. Keselamatan, Keamanan, dan Kerapian", "C. Keselamatan dan Kesehatan Kerja", "D. Kekuatan, Ketahanan, dan Keselamatan", "E. Keselamatan Kendaraan Kerja"], answer: 2 },
+  { category: "K3 / HSE", question: "Simbol keselamatan kerja berupa gambar api (Flame) pada bahan kimia menandakan bahwa bahan tersebut...", options: ["A. Mudah terbakar (Flammable)", "B. Beracun (Toxic)", "C. Korosif (Corrosive)", "D. Mudah meledak (Explosive)", "E. Bertekanan tinggi"], answer: 0 },
+  { category: "K3 / HSE", question: "Tabung pemadam kebakaran portabel yang biasa disediakan di perkantoran atau kilang disingkat...", options: ["A. APD", "B. APAR (Alat Pemadam Api Ringan)", "C. APK", "D. P3K", "E. K3L"], answer: 1 },
+  { category: "K3 / HSE", question: "Prosedur penguncian dan pelabelan sumber energi berbahaya saat perawatan mesin disebut...", options: ["A. JSA (Job Safety Analysis)", "B. LOTO (Lockout Tagout)", "C. CS (Confined Space)", "D. PTW (Permit to Work)", "E. HIRA"], answer: 1 },
+  { category: "K3 / HSE", question: "Ruang terbatas yang memiliki ventilasi buruk dan berisiko menumpuk gas beracun disebut...", options: ["A. Open Space", "B. Confined Space", "C. Working at Height", "D. Hazardous Area", "E. Safe Zone"], answer: 1 },
+  { category: "K3 / HSE", question: "Alat Pelindung Diri (APD) wajib untuk melindungi sistem pernapasan dari debu/gas beracun adalah...", options: ["A. Earplug", "B. Safety Goggles", "C. Respirator / Masker", "D. Safety Shoes", "E. Coverall"], answer: 2 },
+  { category: "K3 / HSE", question: "Kebakaran kelas B menurut standar NFPA/Indonesia adalah jenis kebakaran yang bersumber dari...", options: ["A. Benda padat (kayu, kertas)", "B. Benda cair/gas mudah terbakar (bensin, LPG)", "C. Instalasi listrik bertegangan", "D. Logam mudah terbakar", "E. Minyak masak dapur"], answer: 1 },
+  { category: "K3 / HSE", question: "Sistem pelaporan kejadian hampir celaka di lingkungan kerja sebelum terjadi kecelakaan disebut...", options: ["A. Fatality", "B. Near Miss", "C. First Aid", "D. LTI (Lost Time Injury)", "E. Medical Treatment"], answer: 1 },
+
+  // KOMPUTER & AUTOCAD (171-185)
+  { category: "Komputer (AutoCAD)", question: "Pada AutoCAD, perintah HATCH berfungsi untuk...", options: ["A. Membuat garis lurus", "B. Mengisi area tertutup dengan pola/arsiran", "C. Memotong garis", "D. Memutar objek", "E. Membuat teks"], answer: 1 },
+  { category: "Komputer (AutoCAD)", question: "Untuk membuat atau mengedit teks dalam bentuk paragraf pada AutoCAD digunakan perintah...", options: ["A. DTEXT", "B. MTEXT", "C. TEXT", "D. LTEXT", "E. FORMAT"], answer: 1 },
+  { category: "Komputer (AutoCAD)", question: "Perintah AutoCAD untuk mengubah objek 2D menjadi model 3D padat dengan menarik ketebalannya adalah...", options: ["A. FILLET", "B. TRIM", "C. EXTRUDE", "D. OFFSET", "E. CHAMFER"], answer: 2 },
+  { category: "Komputer (AutoCAD)", question: "Perintah AutoCAD untuk memotong garis yang bersilangan adalah...", options: ["A. TRIM", "B. EXTEND", "C. ERASE", "D. SCALE", "E. MOVE"], answer: 0 },
+  { category: "Komputer (AutoCAD)", question: "Untuk membuat duplikat cermin dari suatu objek di AutoCAD digunakan perintah...", options: ["A. COPY", "B. MIRROR", "C. ROTATE", "D. ARRAY", "E. OFFSET"], answer: 1 },
+  { category: "Komputer (AutoCAD)", question: "Perintah yang digunakan untuk memperpanjang garis hingga menyentuh batas objek lain adalah...", options: ["A. TRIM", "B. STRETCH", "C. EXTEND", "D. LENGTHEN", "E. SCALE"], answer: 2 },
+  { category: "Komputer (AutoCAD)", question: "Tombol F8 pada AutoCAD digunakan untuk mengaktifkan/menonaktifkan fungsi...", options: ["A. OSNAP", "B. GRID", "C. ORTHO", "D. POLAR", "E. SNAP"], answer: 2 },
+  { category: "Komputer (AutoCAD)", question: "Membuat garis sejajar atau lingkaran sepusat dengan jarak tertentu di AutoCAD menggunakan perintah...", options: ["A. MOVE", "B. COPY", "C. ARRAY", "D. OFFSET", "E. MIRROR"], answer: 3 },
+  { category: "Komputer (AutoCAD)", question: "Perintah pembuat garis bantu konstruksi tak terhingga di AutoCAD adalah...", options: ["A. LINE", "B. XLINE", "C. PLINE", "D. SPLINE", "E. RAY"], answer: 1 },
+  { category: "Komputer (AutoCAD)", question: "Perintah AutoCAD untuk membulatkan sudut tajam pertemuan dua garis dengan jari-jari tertentu adalah...", options: ["A. CHAMFER", "B. TRIM", "C. EXTEND", "D. FILLET", "E. BREAK"], answer: 3 },
+  { category: "Komputer (Dasar)", question: "Tombol pintasan (shortcut) keyboard untuk membatalkan perintah terakhir (Undo) adalah...", options: ["A. Ctrl + X", "B. Ctrl + Y", "C. Ctrl + Z", "D. Ctrl + S", "E. Ctrl + V"], answer: 2 },
+  { category: "Komputer (Dasar)", question: "Perangkat keras (Hardware) utama yang digunakan untuk menyimpan data secara permanen di komputer adalah...", options: ["A. RAM", "B. Harddisk / SSD", "C. Processor", "D. VGA", "E. Motherboard"], answer: 1 },
+  { category: "Komputer (Dasar)", question: "Ekstensi file standar untuk menyimpan format gambar asli di AutoCAD adalah...", options: ["A. .pdf", "B. .doc", "C. .dwg", "D. .dxf", "E. .jpg"], answer: 2 },
+  { category: "Komputer (Dasar)", question: "Singkatan dari RAM pada sistem komputer adalah...", options: ["A. Random Access Memory", "B. Read Access Memory", "C. Rapid Access Memory", "D. Run Active Memory", "E. Random Active Module"], answer: 0 },
+  { category: "Komputer (Dasar)", question: "Shortcut keyboard standar untuk melakukan fungsi PASTE adalah...", options: ["A. Ctrl + P", "B. Ctrl + C", "C. Ctrl + X", "D. Ctrl + V", "E. Ctrl + Z"], answer: 3 },
+
+  // TEKNIS / ENGINEERING DASAR (186-200)
+  { category: "Teknis (Listrik)", question: "Perangkat yang berfungsi mengubah arus searah (DC) menjadi arus bolak-balik (AC) disebut...", options: ["A. Adaptor", "B. Kapasitor", "C. Transformator", "D. Inverter", "E. Resistor"], answer: 3 },
+  { category: "Teknis (Listrik)", question: "Fungsi utama dari transformator Step-Up di pembangkit listrik adalah...", options: ["A. Menyearahkan arus", "B. Menurunkan tegangan", "C. Menaikkan tegangan", "D. Menyimpan muatan", "E. Memutuskan sirkuit"], answer: 2 },
+  { category: "Teknis (Listrik)", question: "Satuan internasional untuk hambatan (resistansi) listrik adalah...", options: ["A. Ampere", "B. Volt", "C. Watt", "D. Ohm", "E. Joule"], answer: 3 },
+  { category: "Teknis (Elektronika)", question: "Komponen dasar yang berfungsi menyimpan energi listrik dalam bentuk medan listrik dengan satuan Farad adalah...", options: ["A. Resistor", "B. Induktor", "C. Kapasitor", "D. Transistor", "E. Dioda"], answer: 2 },
+  { category: "Teknis (Listrik)", question: "Tujuan utama pemasangan sistem grounding (pembumian) pada panel listrik industri adalah...", options: ["A. Menghemat tagihan", "B. Mencegah arus bocor dan sambaran petir", "C. Menaikkan tegangan", "D. Menstabilkan frekuensi", "E. Menurunkan suhu kabel"], answer: 1 },
+  { category: "Teknis (Migas)", question: "Proses pemisahan komponen minyak bumi mentah (crude oil) berdasarkan perbedaan titik didih di kilang disebut...", options: ["A. Filtrasi", "B. Evaporasi", "C. Sublimasi", "D. Distilasi Fraksional", "E. Kromatografi"], answer: 3 },
+  { category: "Teknis (Migas)", question: "Residu terbawah dari proses pengolahan minyak bumi yang banyak digunakan untuk pengerasan jalan adalah...", options: ["A. Nafta", "B. Kerosene", "C. Solar", "D. Avgas", "E. Aspal / Bitumen"], answer: 4 },
+  { category: "Teknis (Mekanika)", question: "Mesin fluida yang berfungsi untuk memindahkan zat cair (liquid) dari satu tempat ke tempat lain dengan menaikkan tekanannya disebut...", options: ["A. Kompresor", "B. Turbin", "C. Pompa", "D. Blower", "E. Generator"], answer: 2 }, // Pompa untuk cair, kompresor untuk gas
+  { category: "Teknis (Mekanika)", question: "Alat yang berfungsi untuk meningkatkan tekanan gas/udara di fasilitas industri disebut...", options: ["A. Pompa", "B. Kompresor", "C. Turbin", "D. Motor Bakar", "E. Kondensor"], answer: 1 },
+  { category: "Teknis (Konversi Energi)", question: "Proses pemanasan material organik tanpa oksigen untuk menghasilkan bahan bakar (seperti pada pengelolaan limbah plastik) disebut...", options: ["A. Oksidasi", "B. Kondensasi", "C. Pirolisis", "D. Elektrolisis", "E. Fermentasi"], answer: 2 },
+  { category: "Teknis (Kelistrikan AC)", question: "Besarnya hambatan yang ditimbulkan oleh kapasitor saat dialiri arus bolak-balik (AC) disebut...", options: ["A. Reaktansi Induktif", "B. Reaktansi Kapasitif", "C. Impedansi", "D. Resistansi", "E. Konduktansi"], answer: 1 },
+  { category: "Teknis (Impedansi)", question: "Total keseluruhan hambatan dalam sirkuit AC (gabungan resistansi dan reaktansi) disimbolkan dengan huruf...", options: ["A. R", "B. L", "C. C", "D. X", "E. Z"], answer: 4 },
+  { category: "Teknis (Instrumentasi)", question: "Alat ukur yang digunakan untuk mengetahui besaran tekanan fluida dalam sebuah pipa atau bejana tekan adalah...", options: ["A. Termokopel", "B. Flowmeter", "C. Pressure Gauge", "D. Voltmeter", "E. Mikrometer"], answer: 2 },
+  { category: "Teknis (Termodinamika)", question: "Alat penukar kalor di kilang minyak yang berfungsi mendinginkan fluida panas dengan memindahkan panasnya ke fluida dingin disebut...", options: ["A. Heat Exchanger", "B. Kompresor", "C. Turbin", "D. Reaktor", "E. Separator"], answer: 0 },
+  { category: "Teknis (Mesin)", question: "Pada mesin pembakaran dalam (Internal Combustion Engine) 4 Tak, langkah di mana bahan bakar dan udara masuk ke dalam silinder disebut...", options: ["A. Langkah Kompresi", "B. Langkah Usaha (Power)", "C. Langkah Buang (Exhaust)", "D. Langkah Hisap (Intake)", "E. Langkah Ekspansi"], answer: 3 }
+];
+        // STATE VARIABEL
+        let currentIndex = 0;
+        let userAnswers = new Array(questions.length).fill(null);
+        let time = 90 * 60; // 90 Menit
+        let timerInterval;
+
+        // FUNGSI POPUP & START
+        function showPopup() { document.getElementById('popup').style.display = 'flex'; }
+        function closePopup() { document.getElementById('popup').style.display = 'none'; }
+        
+        function startExam() {
+            closePopup();
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('exam-area').style.display = 'block';
+            generateGrid();
+            loadQuestion(0);
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        // TIMER
+        function updateTimer() {
+            let minutes = Math.floor(time / 60);
+            let seconds = time % 60;
+            document.getElementById('time').innerText = 
+                (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
+            
+            if (time <= 0) {
+                clearInterval(timerInterval);
+                submitExam();
+            }
+            time--;
+        }
+
+        // FUNGSI RENDER SOAL
+        function loadQuestion(index) {
+            currentIndex = index;
+            const q = questions[index];
+            
+            document.getElementById('q-number').innerText = `Soal ${index + 1} / ${questions.length}`;
+            document.getElementById('q-category').innerText = q.category;
+            document.getElementById('q-text').innerText = q.question;
+            
+            const optionsContainer = document.getElementById('q-options');
+            optionsContainer.innerHTML = ''; // Kosongkan opsi sebelumnya
+
+            q.options.forEach((opt, i) => {
+                let isChecked = userAnswers[index] === i ? 'checked' : '';
+                optionsContainer.innerHTML += `
+                    <li>
+                        <label>
+                            <input type="radio" name="option" value="${i}" onchange="saveAnswer(${i})" ${isChecked}>
+                            ${opt}
+                        </label>
+                    </li>
+                `;
+            });
+
+            // Atur tombol navigasi
+            document.getElementById('btn-prev').disabled = index === 0;
+            
+            if (index === questions.length - 1) {
+                document.getElementById('btn-next').style.display = 'none';
+                document.getElementById('btn-finish').style.display = 'block';
+            } else {
+                document.getElementById('btn-next').style.display = 'block';
+                document.getElementById('btn-finish').style.display = 'none';
+            }
+
+            updateGridActiveState();
+        }
+
+        // SIMPAN JAWABAN
+        function saveAnswer(optionIndex) {
+            userAnswers[currentIndex] = optionIndex;
+            updateSidebarProgress();
+        }
+
+        // NAVIGASI TOMBOL
+        function nextQuestion() {
+            if (currentIndex < questions.length - 1) loadQuestion(currentIndex + 1);
+        }
+        function prevQuestion() {
+            if (currentIndex > 0) loadQuestion(currentIndex - 1);
+        }
+
+        // SIDEBAR & GRID NAVIGASI
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function generateGrid() {
+            const grid = document.getElementById('grid-container');
+            grid.innerHTML = '';
+            for (let i = 0; i < questions.length; i++) {
+                grid.innerHTML += `<div class="grid-item" id="grid-${i}" onclick="jumpTo(${i})">${i + 1}</div>`;
+            }
+            updateSidebarProgress();
+        }
+
+        function jumpTo(index) {
+            loadQuestion(index);
+            // Otomatis tutup sidebar di layar HP (lebar di bawah 600px) saat soal dipilih
+            if(window.innerWidth <= 600) toggleSidebar(); 
+        }
+
+        function updateGridActiveState() {
+            document.querySelectorAll('.grid-item').forEach(el => el.classList.remove('active'));
+            document.getElementById(`grid-${currentIndex}`).classList.add('active');
+        }
+
+        function updateSidebarProgress() {
+            let answeredCount = 0;
+            userAnswers.forEach((ans, i) => {
+                const gridItem = document.getElementById(`grid-${i}`);
+                if (ans !== null) {
+                    gridItem.classList.add('answered');
+                    answeredCount++;
+                }
+            });
+            document.getElementById('progress-text').innerText = `Terjawab: ${answeredCount} dari ${questions.length} soal`;
+        }
+
+        // SUBMIT UJIAN
+        function submitExam() {
+            let confirmSubmit = confirm("Apakah Anda yakin ingin menyelesaikan ujian?");
+            if (!confirmSubmit && time > 0) return;
+
+            clearInterval(timerInterval);
+            document.getElementById('exam-area').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+
+            let score = 0;
+            userAnswers.forEach((ans, i) => {
+                if (ans === questions[i].answer) score++;
+            });
+
+            let finalValue = Math.round((score / questions.length) * 200);
+            document.getElementById('final-score').innerText = finalValue;
+            document.getElementById('score-detail').innerText = `Anda menjawab benar ${score} dari ${questions.length} soal.`;
+        }
+    </script>
+</body>
+</html>
